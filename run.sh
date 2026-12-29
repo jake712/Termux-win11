@@ -1,304 +1,131 @@
-cat > ~/setup-complete.sh << 'MAINEOF'
 #!/data/data/com.termux/files/usr/bin/bash
-set -e
-GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
-step(){ echo -e "${GREEN}==> $1${NC}"; }
-warn(){ echo -e "${YELLOW}!!  $1${NC}"; }
-
-echo -e "${GREEN}"
-echo "╔══════════════════════════════════════════════╗"
-echo "║  Termux 一鍵安裝：Ubuntu + XFCE + Win11 風格 ║"
-echo "║  pc 控制：start/stop/shell/appstore/...      ║"
-echo "╚══════════════════════════════════════════════╝"
-echo -e "${NC}"
-
 # ============================================================
-# 1. Termux 側基礎套件
+#  pc — Termux 桌面虛擬機管理腳本（修改版）
+#  指令：
+#    開桌面:  pc start     關桌面:  pc stop
+#    進終端:  pc shell     查狀態:  pc status
+#    備份設定: pc backup   解除安裝: pc uninstall
 # ============================================================
-step "1/5 安裝 Termux 基礎工具"
-pkg update -y && pkg upgrade -y
 
-# TUR 源（termux-x11-nightly 在這個第三方源）
-pkg install tur-repo -y
-pkg update -y
+VM_DIR="$PREFIX/var/pc-vm"
+VM_DISK="$VM_DIR/windows.img"
+PID_FILE="$VM_DIR/vm.pid"
+LOG_FILE="$VM_DIR/vm.log"
+BACKUP_DIR="$HOME/pc-backup"
 
-pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
+mkdir -p "$VM_DIR"
 
-# ============================================================
-# 2. Ubuntu 容器
-# ============================================================
-step "2/5 安裝 Ubuntu 容器"
-proot-distro install ubuntu || warn "Ubuntu 已存在，跳過"
+# ---------- 工具函數 ----------
+vm_running() {
+    [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
+}
 
-# ============================================================
-# 3. 容器內：XFCE + Win11 主題 + 面板佈局 + 中文
-# ============================================================
-step "3/5 安裝 XFCE 與 Windows 11 風格"
-proot-distro login ubuntu --shared-tmp -- bash << 'UBEOF'
-set -e
-export DEBIAN_FRONTEND=noninteractive
-apt update && apt upgrade -y
-
-# XFCE 核心 + 常用工具
-apt install -y xfce4 xfce4-terminal thunar dbus-x11 mousepad \
-               xfce4-taskmanager ristretto \
-               language-pack-zh-hans fonts-noto-cjk locales \
-               pulseaudio-utils
-
-# 中文環境
-sed -i 's/# zh_CN.UTF-8/zh_CN.UTF-8/' /etc/locale.gen
-locale-gen
-
-# Windows 11 主題 + 圖示（B00merang）
-mkdir -p /usr/share/themes /usr/share/icons
-[ -d /usr/share/themes/Windows-11 ] || \
-  git clone --depth 1 https://github.com/B00merang-Project/Windows-11.git /usr/share/themes/Windows-11 || true
-[ -d /usr/share/icons/Windows-11-Icons ] || \
-  git clone --depth 1 https://github.com/B00merang-Project/Windows-11-Icons.git /usr/share/icons/Windows-11-Icons || true
-
-# XFCE 面板佈局：底部居中、Win11 工作列風格
-P=/root/.config/xfce4/xfconf/xfce-perchannel-xml
-mkdir -p "$P"
-
-cat > "$P/xfce4-panel.xml" << 'PANEL'
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfce4-panel" version="1.0">
-  <property name="configver" type="int" value="2"/>
-  <property name="panels" type="array">
-    <value type="int" value="1"/>
-    <property name="panel-1" type="empty">
-      <property name="position" type="string" value="p=6;x=0;y=0"/>
-      <property name="size" type="uint" value="48"/>
-      <property name="length" type="uint" value="60"/>
-      <property name="length-adjust" type="bool" value="false"/>
-      <property name="position-locked" type="bool" value="true"/>
-      <property name="autohide" type="bool" value="false"/>
-      <property name="background-style" type="uint" value="1"/>
-      <property name="background-rgba" type="string" value="rgba(32,32,32,0.85)"/>
-      <property name="plugin-ids" type="array">
-        <value type="int" value="1"/>
-        <value type="int" value="2"/>
-        <value type="int" value="3"/>
-        <value type="int" value="4"/>
-        <value type="int" value="5"/>
-      </property>
-    </property>
-  </property>
-  <property name="plugins" type="empty">
-    <property name="plugin-1" type="string" value="whiskermenu"/>
-    <property name="plugin-2" type="string" value="windowmenu"/>
-    <property name="plugin-3" type="string" value="systray"/>
-    <property name="plugin-4" type="string" value="clock"/>
-    <property name="plugin-5" type="string" value="showdesktop"/>
-  </property>
-</channel>
-PANEL
-
-cat > "$P/xsettings.xml" << 'XSET'
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xsettings" version="1.0">
-  <property name="Net" type="empty">
-    <property name="ThemeName" type="string" value="Windows-11"/>
-    <property name="IconThemeName" type="string" value="Windows-11-Icons"/>
-  </property>
-</channel>
-XSET
-
-cat > "$P/xfwm4.xml" << 'WM'
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfwm4" version="1.0">
-  <property name="theme" type="string" value="Windows-11"/>
-</channel>
-WM
-
-echo "容器內安裝完成"
-UBEOF
-
-# ============================================================
-# 4. pc 控制指令（含 uninstall / backup / appstore）
-# ============================================================
-step "4/5 建立 pc 控制指令"
-mkdir -p ~/.local/bin
-
-cat > ~/.local/bin/pc << 'PCEOF'
-#!/data/data/com.termux/files/usr/bin/bash
-RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
-
-case "$1" in
-
-  start)
-    echo "==> 一鍵啟動 X11 + 音效 + XFCE 桌面..."
-    pkill -f termux-x11 2>/dev/null; sleep 1
-    termux-x11 :0 &
-    sleep 2
-    if ! pgrep -f termux-x11 > /dev/null; then
-      echo -e "${RED}✘ X11 啟動失敗，確認已安裝 termux-x11 App（APK 本體）${NC}"
-      exit 1
+# ---------- 開桌面 ----------
+pc_start() {
+    if vm_running; then
+        echo "⚠️  桌面已在執行中 (PID: $(cat "$PID_FILE"))"
+        return 1
     fi
-    echo -e "${GREEN}✔ X11 已啟動${NC}"
-    pulseaudio --start \
-      --load="module-native-protocol-tcp auth-ip-acl=127.0.0.1 auth-anonymous=1" \
-      --exit-idle-time=-1 2>/dev/null
-    echo -e "${GREEN}✔ 音效已啟動${NC}（啟動 XFCE 桌面中，請稍候...）"
-    proot-distro login ubuntu --shared-tmp -- bash -c "
-      export DISPLAY=:0 PULSE_SERVER=127.0.0.1 LANG=zh_CN.UTF-8
-      dbus-launch --exit-with-session startxfce4
-    "
-    ;;
+    [ -f "$VM_DISK" ] || { echo "❌ 找不到磁碟映像：$VM_DISK，請先安裝"; return 1; }
 
-  stop)
-    echo "==> 關閉桌面、X11 與音效..."
-    pkill -f termux-x11 2>/dev/null
-    pkill -f startxfce4 2>/dev/null
-    pkill pulseaudio 2>/dev/null
-    echo -e "${GREEN}✔ 已全部關閉${NC}"
-    ;;
+    echo "🚀 正在啟動桌面…"
+    nohup qemu-system-x86_64 \
+        -m 4G -smp 4 \
+        -hda "$VM_DISK" \
+        -netdev user,id=net0 -device e1000,netdev=net0 \
+        -vnc :1 \
+        -daemonize -pidfile "$PID_FILE" \
+        >> "$LOG_FILE" 2>&1
 
-  restart)
-    "$0" stop; sleep 1; "$0" start
-    ;;
+    sleep 2
+    if vm_running; then
+        echo "✅ 桌面已啟動 (PID: $(cat "$PID_FILE"))"
+        echo "📺 使用 VNC 客戶端連線：127.0.0.1:5902"
+    else
+        echo "❌ 啟動失敗，請查看日誌：pc status / cat $LOG_FILE"
+        return 1
+    fi
+}
 
-  status)
-    pgrep -f termux-x11 > /dev/null \
-      && echo "狀態: 桌面執行中 (X11 PID $(pgrep -f termux-x11 | head -1))" \
-      || echo "狀態: 桌面未執行"
-    ;;
+# ---------- 關桌面 ----------
+pc_stop() {
+    if ! vm_running; then
+        echo "ℹ️  桌面目前未執行"
+        return 0
+    fi
+    PID=$(cat "$PID_FILE")
+    echo "🛑 正在關閉桌面 (PID: $PID)…"
+    kill "$PID" 2>/dev/null
+    for i in $(seq 1 10); do
+        kill -0 "$PID" 2>/dev/null || break
+        sleep 1
+    done
+    kill -9 "$PID" 2>/dev/null
+    rm -f "$PID_FILE"
+    echo "✅ 桌面已關閉"
+}
 
-  shell)
-    proot-distro login ubuntu --shared-tmp -- bash -c "
-      export DISPLAY=:0 PULSE_SERVER=127.0.0.1 LANG=zh_CN.UTF-8
-      exec bash
-    "
-    ;;
+# ---------- 進終端 ----------
+pc_shell() {
+    echo "🖥️  進入管理終端（輸入 exit 離開）"
+    bash
+}
 
-  appstore)
-    echo "==> 安裝軟體商店（Synaptic + GNOME Software）與瀏覽器..."
-    proot-distro login ubuntu --shared-tmp -- bash -c "
-      export DEBIAN_FRONTEND=noninteractive
-      apt update
-      apt install -y synaptic curl
-      curl -fsS https://dl.brave.com/install.deb.sh | bash || true
-      apt update
-      apt install -y brave-browser firefox-esr gnome-software --no-install-recommends || true
-      apt purge -y snapd gnome-software-plugin-snap 2>/dev/null
-      apt autoremove -y
-      sed -i 's|Exec=/usr/bin/brave-browser-stable|Exec=/usr/bin/brave-browser-stable --no-sandbox --disable-gpu|' /usr/share/applications/brave-browser.desktop 2>/dev/null
-      echo '✔ 商店（Synaptic / Software）與瀏覽器（Brave / Firefox）安裝完成'
-    "
-    ;;
+# ---------- 查狀態 ----------
+pc_status() {
+    echo "══════════ PC 狀態 ══════════"
+    if vm_running; then
+        echo "狀態   : 🟢 執行中 (PID: $(cat "$PID_FILE"))"
+    else
+        echo "狀態   : 🔴 已停止"
+    fi
+    echo "磁碟   : $VM_DISK"
+    [ -f "$VM_DISK" ] && du -h "$VM_DISK" | awk '{print "大小   : " $1}'
+    echo "日誌   : $LOG_FILE"
+    [ -f "$LOG_FILE" ] && echo "最近日誌：" && tail -n 5 "$LOG_FILE"
+    echo "═════════════════════════════"
+}
 
-  backup)
-    BK=~/pc-backup-$(date +%Y%m%d-%H%M%S).tar.gz
-    echo "==> 備份 XFCE 設定到 $BK ..."
-    proot-distro login ubuntu --shared-tmp -- bash -c "
-      tar czf /tmp/xfce-backup.tar.gz -C /root .config/xfce4 2>/dev/null
-    "
-    proot-distro login ubuntu --shared-tmp -- \
-      cat /tmp/xfce-backup.tar.gz > "$BK"
-    proot-distro login ubuntu --shared-tmp -- \
-      rm -f /tmp/xfce-backup.tar.gz
-    echo -e "${GREEN}✔ 備份完成: $BK${NC}"
-    echo "  還原: proot-distro login ubuntu --shared-tmp -- tar xzf /dev/stdin -C /root < $BK"
-    ;;
+# ---------- 備份設定 ----------
+pc_backup() {
+    mkdir -p "$BACKUP_DIR"
+    STAMP=$(date +%Y%m%d_%H%M%S)
+    OUT="$BACKUP_DIR/pc-backup_$STAMP.tar.gz"
+    echo "💾 正在備份設定與磁碟映像到 $OUT …"
+    tar -czf "$OUT" -C "$(dirname "$VM_DIR")" "$(basename "$VM_DIR")" 2>/dev/null
+    if [ -f "$OUT" ]; then
+        echo "✅ 備份完成：" && du -h "$OUT"
+    else
+        echo "❌ 備份失敗"
+        return 1
+    fi
+}
 
-  uninstall)
-    echo -e "${RED}================ 解除安裝 ================${NC}"
-    echo "請選擇解除層級："
-    echo "  1) 只移除 Win11 主題與面板設定（保留 XFCE）"
-    echo "  2) 移除 XFCE + 主題（保留 Ubuntu 容器與資料）"
-    echo "  3) 全部移除（連 Ubuntu 容器一起刪除）⚠️ 資料全失"
-    echo -e "${YELLOW}  0) 取消${NC}"
-    read -p "輸入選項 [0-3]: " LVL
-    case "$LVL" in
-      1)
-        echo "==> 移除 Win11 主題與面板配置..."
-        proot-distro login ubuntu --shared-tmp -- bash -c "
-          rm -rf /usr/share/themes/Windows-11 /usr/share/icons/Windows-11-Icons
-          rm -f /root/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
-          rm -f /root/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
-          rm -f /root/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
-        "
-        echo -e "${GREEN}✔ 已還原為預設 XFCE 外觀${NC}"
+# ---------- 解除安裝 ----------
+pc_uninstall() {
+    echo "⚠️  這將刪除虛擬機磁碟與所有設定（備份不會刪除）"
+    read -rp "確定要解除安裝嗎？(y/N): " ans
+    [ "$ans" = "y" ] || [ "$ans" = "Y" ] || { echo "已取消"; return 0; }
+    pc_stop
+    rm -rf "$VM_DIR"
+    echo "✅ 已解除安裝（備份保留於 $BACKUP_DIR）"
+}
+
+# ---------- 主選單 ----------
+case "$1" in
+    start)      pc_start ;;
+    stop)       pc_stop ;;
+    shell)      pc_shell ;;
+    status)     pc_status ;;
+    backup)     pc_backup ;;
+    uninstall)  pc_uninstall ;;
+    *)
+        echo "╔══════════ PC 管理工具 ══════════╗"
+        echo "║ 開桌面:   pc start    關桌面:   pc stop      ║"
+        echo "║ 進終端:   pc shell                                  ║"
+        echo "║ 查狀態:   pc status                                 ║"
+        echo "║ 備份設定: pc backup                                 ║"
+        echo "║ 解除安裝: pc uninstall                              ║"
+        echo "╚═══════════════════════════════════╝"
         ;;
-      2)
-        echo "==> 移除 XFCE 桌面與主題（保留容器）..."
-        proot-distro login ubuntu --shared-tmp -- bash -c "
-          apt purge -y xfce4* xfwm4* thunar* mousepad ristretto xfce4-taskmanager 2>/dev/null
-          apt autoremove -y
-          rm -rf /usr/share/themes/Windows-11 /usr/share/icons/Windows-11-Icons
-          rm -rf /root/.config/xfce4
-        "
-        echo -e "${GREEN}✔ XFCE 已移除，容器保留${NC}"
-        ;;
-      3)
-        read -p "⚠️ 將刪除 Ubuntu 容器內所有資料，確定? 輸入 yes 確認: " OK
-        if [ "$OK" = "yes" ]; then
-          echo "==> 關閉程序並刪除容器..."
-          "$0" stop
-          proot-distro remove ubuntu -f
-          rm -f ~/start-w11.sh
-          echo -ne "${YELLOW}是否一併移除 pc 指令? [y/N]: ${NC}"
-          read RM
-          [ "$RM" = "y" ] && rm -f ~/.local/bin/pc && echo "✔ pc 已移除"
-        else
-          echo "已取消"
-        fi
-        ;;
-      *)
-        echo "已取消"
-        ;;
-    esac
-    ;;
-
-  *)
-    echo "用法: pc <指令>"
-    echo ""
-    echo "  start      一鍵啟動完整桌面（X11+音效+XFCE，最常用）"
-    echo "  stop       關閉桌面"
-    echo "  restart    重啟桌面"
-    echo "  status     查看狀態"
-    echo "  shell      進入 Ubuntu 容器終端"
-    echo "  appstore   安裝軟體商店 + Brave + Firefox 瀏覽器"
-    echo "  backup     備份 XFCE 設定"
-    echo "  uninstall  解除安裝（三種層級可選）"
-    ;;
 esac
-PCEOF
-chmod +x ~/.local/bin/pc
-
-grep -q '.local/bin' ~/.bashrc 2>/dev/null || \
-  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
-
-# ============================================================
-# 5. 清理舊版殘留 + 備用腳本
-# ============================================================
-step "5/5 清理舊版並建立備用腳本"
-[ -f ~/.local/bin/xset ] && rm -f ~/.local/bin/xset && warn "已移除舊的 xset 指令"
-
-cat > ~/start-w11.sh << 'STEOF'
-#!/data/data/com.termux/files/usr/bin/bash
-exec ~/.local/bin/pc start
-STEOF
-chmod +x ~/start-w11.sh
-
-echo -e "${GREEN}"
-echo "╔══════════════════════════════════════════╗"
-echo "║               安裝完成！                 ║"
-echo "╠══════════════════════════════════════════╣"
-echo "║  開桌面:       pc start                   ║"
-echo "║  關桌面:       pc stop                    ║"
-echo "║  進終端:       pc shell                   ║"
-echo "║  查狀態:       pc status                  ║"
-echo "║  裝商店瀏覽器: pc appstore                ║"
-echo "║  備份設定:     pc backup                  ║"
-echo "║  解除安裝:     pc uninstall               ║"
-echo "╚══════════════════════════════════════════╝"
-echo -e "${NC}"
-echo "提醒：開新分頁或執行 source ~/.bashrc 使 PATH 生效"
-echo "⚠️  重要：還需手動安裝 termux-x11 APK 本體："
-echo "    1. 到 https://github.com/termux/termux-x11/releases"
-echo "    2. 下載 app-arm64-v8a-debug.apk 並安裝到手機"
-echo "    3. 打開 App 一次授予權限"
-MAINEOF
-chmod +x ~/setup-complete.sh
-bash ~/setup-complete.sh
