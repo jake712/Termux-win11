@@ -17,6 +17,11 @@ echo -e "${NC}"
 # ============================================================
 step "1/5 安裝 Termux 基礎工具"
 pkg update -y && pkg upgrade -y
+
+# TUR 源（termux-x11-nightly 在這個第三方源）
+pkg install tur-repo -y
+pkg update -y
+
 pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
 
 # ============================================================
@@ -127,7 +132,7 @@ case "$1" in
     termux-x11 :0 &
     sleep 2
     if ! pgrep -f termux-x11 > /dev/null; then
-      echo -e "${RED}✘ X11 啟動失敗，確認已安裝 termux-x11 App${NC}"
+      echo -e "${RED}✘ X11 啟動失敗，確認已安裝 termux-x11 App（APK 本體）${NC}"
       exit 1
     fi
     echo -e "${GREEN}✔ X11 已啟動${NC}"
@@ -268,7 +273,6 @@ grep -q '.local/bin' ~/.bashrc 2>/dev/null || \
 # 5. 清理舊版殘留 + 備用腳本
 # ============================================================
 step "5/5 清理舊版並建立備用腳本"
-# 若之前裝過 xset，自動移除避免混淆
 [ -f ~/.local/bin/xset ] && rm -f ~/.local/bin/xset && warn "已移除舊的 xset 指令"
 
 cat > ~/start-w11.sh << 'STEOF'
@@ -281,17 +285,20 @@ echo -e "${GREEN}"
 echo "╔══════════════════════════════════════════╗"
 echo "║               安裝完成！                 ║"
 echo "╠══════════════════════════════════════════╣"
-echo "║  開桌面:      pc start                   ║"
-echo "║  關桌面:      pc stop                    ║"
-echo "║  進終端:      pc shell                   ║"
-echo "║  查狀態:      pc status                  ║"
-echo "║  裝商店瀏覽器: pc appstore               ║"
-echo "║  備份設定:    pc backup                  ║"
-echo "║  解除安裝:    pc uninstall               ║"
+echo "║  開桌面:       pc start                   ║"
+echo "║  關桌面:       pc stop                    ║"
+echo "║  進終端:       pc shell                   ║"
+echo "║  查狀態:       pc status                  ║"
+echo "║  裝商店瀏覽器: pc appstore                ║"
+echo "║  備份設定:     pc backup                  ║"
+echo "║  解除安裝:     pc uninstall               ║"
 echo "╚══════════════════════════════════════════╝"
 echo -e "${NC}"
 echo "提醒：開新分頁或執行 source ~/.bashrc 使 PATH 生效"
-echo "提醒：termux-x11 的 App 本體需另行從 GitHub Releases 安裝 (arm64-v8a)"
+echo "⚠️  重要：還需手動安裝 termux-x11 APK 本體："
+echo "    1. 到 https://github.com/termux/termux-x11/releases"
+echo "    2. 下載 app-arm64-v8a-debug.apk 並安裝到手機"
+echo "    3. 打開 App 一次授予權限"
 MAINEOF
 chmod +x ~/setup-complete.sh
 bash ~/setup-complete.sh
