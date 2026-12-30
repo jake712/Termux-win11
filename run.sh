@@ -16,11 +16,15 @@ echo -e "${NC}"
 # 1. Termux 側基礎套件
 # ============================================================
 step "1/5 安裝 Termux 基礎工具"
+pkg clean
 pkg update -y && pkg upgrade -y
 
-# 安裝（termux-x11 ）
-pkg install proot-distro -y
-pkg install pulseaudio wget git -y
+# TUR 源（termux-x11-nightly 在這個第三方源）
+mkdir -p $PREFIX/etc/apt/sources.list.d
+echo "deb https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-user-repository tur main" > $PREFIX/etc/apt/sources.list.d/tur.list
+pkg update -y
+
+pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
 
 # ============================================================
 # 2. Ubuntu 容器
