@@ -20,7 +20,7 @@ pkg update -y && pkg upgrade -y
 
 # 安裝（termux-x11 ）
 pkg install proot-distro -y
-pkg pulseaudio wget git -y
+pkg install pulseaudio wget git -y
 
 # ============================================================
 # 2. Ubuntu 容器
