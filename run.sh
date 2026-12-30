@@ -6,6 +6,7 @@ step(){ echo -e "${GREEN}==> $1${NC}"; }
 
 # ========== 1. Termux 側基礎（含你指定的升級參數）==========
 step "1/4 安裝 Termux 基礎工具"
+echo "https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main stable main" > $PREFIX/etc/apt/sources.list
 pkg upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"
 pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
 
