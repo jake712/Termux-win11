@@ -1,6 +1,3 @@
-pkg update && pkg upgrade -y
-pkg install proot-distro termux-x11-nightly pulseaudio -y
-
 cat > ~/setup-w11-desktop.sh << 'MAINEOF'
 #!/data/data/com.termux/files/usr/bin/bash
 set -e
