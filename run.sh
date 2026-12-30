@@ -17,12 +17,14 @@ echo -e "${NC}"
 # ============================================================
 step "1/5 安裝 Termux 基礎工具"
 export DEBIAN_FRONTEND=noninteractive
-pkg update -y && pkg upgrade -y
+sed -i 's|pkg update -y && pkg upgrade -y$|export DEBIAN_FRONTEND=noninteractive\npkg update -y \&\& pkg upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"|' ~/setup-complete.sh
+
 
 # TUR 源（termux-x11-nightly 在這個第三方源）
-pkg install tur-repo -y
+pkg install tur-repo -y --force-yes
 export DEBIAN_FRONTEND=noninteractive
-pkg update -y
+sed -i 's|pkg update -y && pkg upgrade -y$|export DEBIAN_FRONTEND=noninteractive\npkg update -y \&\& pkg upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"|' ~/setup-complete.sh
+
 
 pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
 
