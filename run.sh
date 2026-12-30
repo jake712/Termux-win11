@@ -22,7 +22,6 @@ pkg update -y && pkg upgrade -y
 pkg install x11-repo -y
 pkg update -y
 pkg install proot-distro -y
-pkg termux-x11-nightly -y
 pkg pulseaudio wget git -y
 
 # ============================================================
