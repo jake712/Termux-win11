@@ -8,7 +8,7 @@ step(){ echo -e "${GREEN}==> $1${NC}"; }
 step "1/4 安裝 Termux 基礎工具"
 export DEBIAN_FRONTEND=noninteractive
 pkg upgrade -y
-pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
+pkg install proot-distro x11-repo pulseaudio wget git -y
 
 # ========== 2. Ubuntu 容器 ==========
 step "2/4 安裝 Ubuntu 容器"
