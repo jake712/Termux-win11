@@ -19,8 +19,6 @@ step "1/5 安裝 Termux 基礎工具"
 pkg update -y && pkg upgrade -y
 
 # 安裝（termux-x11 ）
-pkg install x11-repo -y
-pkg update -y
 pkg install proot-distro -y
 pkg pulseaudio wget git -y
 
