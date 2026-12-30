@@ -4,9 +4,9 @@ set -e
 GREEN='\033[0;32m'; NC='\033[0m'
 step(){ echo -e "${GREEN}==> $1${NC}"; }
 
-# ========== 1. Termux 側基礎 ==========
+# ========== 1. Termux 側基礎（含你指定的升級參數）==========
 step "1/4 安裝 Termux 基礎工具"
-pkg update -y && pkg upgrade -y
+pkg upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"
 pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
 
 # ========== 2. Ubuntu 容器 ==========
@@ -20,10 +20,9 @@ set -e
 export DEBIAN_FRONTEND=noninteractive
 apt update && apt upgrade -y
 
-# XFCE 核心 + 中文
 apt install -y xfce4 xfce4-panel xfce4-terminal thunar dbus-x11 \
-               language-pack-zh-hans fonts-noto-cjk locales \
-               pulseaudio-utils novnc websockify x11vnc || true
+  language-pack-zh-hans fonts-noto-cjk locales \
+  pulseaudio-utils novnc websockify x11vnc || true
 apt install -y xfce4-goodies mousepad xfce4-taskmanager ristretto -y
 
 # 中文環境
@@ -45,25 +44,25 @@ cat > "$P/xfce4-panel.xml" << 'PANEL'
   <property name="panels" type="array">
     <value type="int" value="1"/>
     <property name="panel-1" type="empty">
-      <property name="position" type="string" value="p=6;x=0;y=0"/>  <!-- 底部 -->
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
       <property name="size" type="uint" value="48"/>
-      <property name="length" type="uint" value="60"/>              <!-- 60% 寬，居中 -->
+      <property name="length" type="uint" value="60"/>
       <property name="length-adjust" type="bool" value="false"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="autohide" type="bool" value="false"/>
       <property name="background-style" type="uint" value="1"/>
       <property name="background-rgba" type="string" value="rgba(32,32,32,0.85)"/>
       <property name="plugin-ids" type="array">
-        <value type="int" value="1"/>   <!-- 開始按鈕 -->
-        <value type="int" value="2"/>   <!-- 任務按鈕 -->
-        <value type="int" value="3"/>   <!-- 系統匣 -->
-        <value type="int" value="4"/>   <!-- 時鐘 -->
+        <value type="int" value="1"/>
+        <value type="int" value="2"/>
+        <value type="int" value="3"/>
+        <value type="int" value="4"/>
       </property>
     </property>
   </property>
   <property name="plugins" type="empty">
     <property name="plugin-1" type="string" value="whiskermenu"/>
-    <property name="plugin-2" type="string" value="windowmenu"/>  <!-- 類 Win11 任務列 -->
+    <property name="plugin-2" type="string" value="windowmenu"/>
     <property name="plugin-3" type="string" value="systray"/>
     <property name="plugin-4" type="string" value="clock"/>
   </property>
@@ -107,8 +106,9 @@ STEOF
 chmod +x ~/start-w11.sh
 
 echo -e "${GREEN}================ 安裝完成 ================${NC}"
-echo "啟動桌面：  bash ~/start-w11.sh"
-echo "結束桌面：  pkill -f termux-x11; pkill pulseaudio"
+echo "啟動桌面： bash ~/start-w11.sh"
+echo "結束桌面： pkill -f termux-x11; pkill pulseaudio"
 MAINEOF
+
 chmod +x ~/setup-w11-desktop.sh
 bash ~/setup-w11-desktop.sh
