@@ -20,8 +20,8 @@ pkg clean
 pkg update -y && pkg upgrade -y
 
 # TUR 源（termux-x11-nightly 在這個第三方源）
-mkdir -p $PREFIX/etc/apt/sources.list.d
-echo "deb https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-user-repository tur main" > $PREFIX/etc/apt/sources.list.d/tur.list
+pkg install tur-repo -y
+pkg install x11-repo -y
 pkg update -y
 
 pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
