@@ -304,3 +304,4 @@ echo "    3. 打開 App 一次授予權限"
 MAINEOF
 chmod +x ~/setup-complete.sh
 bash ~/setup-complete.sh
+source ~/.bashrc
