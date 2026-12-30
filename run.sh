@@ -17,13 +17,7 @@ echo -e "${NC}"
 # ============================================================
 step "1/5 安裝 Termux 基礎工具"
 sed -i 's|pkg update -y && pkg upgrade -y$|export DEBIAN_FRONTEND=noninteractive\npkg update -y \&\& pkg upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"|' ~/setup-complete.sh
-
-
-# TUR 源（termux-x11-nightly 在這個第三方源）
-pkg install tur-repo -y --force-yes
-sed -i 's|pkg update -y && pkg upgrade -y$|export DEBIAN_FRONTEND=noninteractive\npkg update -y \&\& pkg upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"|' ~/setup-complete.sh
-apt update && apt upgrade -y
-pkg install proot-distro termux-x11-nightly pulseaudio wget git -y
+pkg install proot-distro x11-repo pulseaudio wget git -y
 
 # ============================================================
 # 2. Ubuntu 容器
