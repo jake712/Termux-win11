@@ -64,6 +64,11 @@ unzip -o fluent.zip
 cd Fluent-gtk-theme-2026-12-26
 # 淺色 + 深色都裝
 ./install.sh -c light -c dark
+# 看裝了哪些主題名
+ ls ~/.themes/ 2>/dev/null || ls /usr/share/themes/ | grep -i fluent
+ # 設定（名稱以實際列出為準，一般是 Fluent、Fluent-Dark 等）
+xfconf-query -c xsettings -p /Net/ThemeName -s "Fluent" --create -t string
+xfconf-query -c xsettings -p /Net/IconThemeName -s "Windows-11-Icons" --create -t string
 
 # XFCE 面板佈局：底部居中、Win11 工作列風格
 P=/root/.config/xfce4/xfconf/xfce-perchannel-xml
