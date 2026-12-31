@@ -8,22 +8,13 @@ Termux + XFCE + Windows 11 風格主題
 3.複制run.sh 指令在termux 一鍵安裝
 
 ```
-# 進容器
-cd /tmp
+# 看裝了哪些主題名
+ls ~/.themes/ 2>/dev/null || ls /usr/share/themes/ | grep -i fluent
 
-# 1. 下載（GitHub 直連失敗就用 ghproxy 加速）
-wget https://github.com/vinceliuice/Fluent-gtk-theme/archive/refs/tags/2026-12-26.zip -O fluent.zip
-# 若失敗改用：
-# wget https://mirror.ghproxy.com/https://github.com/vinceliuice/Fluent-gtk-theme/archive/refs/tags/2026-12-26.zip -O fluent.zip
+# 設定（名稱以實際列出為準，一般是 Fluent、Fluent-Dark 等）
+xfconf-query -c xsettings -p /Net/ThemeName -s "Fluent" --create -t string
+xfconf-query -c xsettings -p /Net/IconThemeName -s "Windows-11-Icons" --create -t string
 
-# 2. 解壓
-unzip -o fluent.zip
-
-# 3. 進目錄（解壓後資料夾名會帶版本號）
-cd Fluent-gtk-theme-2026-12-26
-
-# 4. 安裝（預設淺色藍色）
-./install.sh --libadwaita
 ```
 
 
