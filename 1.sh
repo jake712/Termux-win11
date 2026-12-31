@@ -41,17 +41,16 @@ set -e
 export DEBIAN_FRONTEND=noninteractive
 apt update && apt upgrade -y
 
-# XFCE 核心 + 常用工具
-apt install -y xfce4 xfce4-terminal thunar dbus-x11 mousepad \
-               xfce4-taskmanager ristretto \
-               language-pack-zh-hans fonts-noto-cjk locales \
-               pulseaudio-utils
-
+# XFCE 核心 + 中文
+apt install -y xfce4 xfce4-panel xfce4-terminal thunar dbus-x11 \
+language-pack-zh-hans fonts-noto-cjk locales \
+pulseaudio-utils novnc websockify x11vnc || true
+apt install -y xfce4-goodies mousepad xfce4-taskmanager ristretto -y
 # 中文環境
-sed -i 's/# zh_CN.UTF-8/zh_CN.UTF-8/' /etc/locale.gen
-locale-gen
+sed -i 's/# zh_CN.UTF-8/zh_CN.UTF-8/' /etc/locale.gen && locale-gen
+        
 
-# Windows 11 主題 + 圖示（B00merang）
+# Windows 11 主題 
 # 進容器
 cd /tmp
 # 1. 下載（GitHub 直連失敗就用 ghproxy 加速）
