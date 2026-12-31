@@ -64,24 +64,7 @@ unzip -o fluent.zip
 cd Fluent-gtk-theme-master
 ./install.sh -d /usr/share/themes -c light -c dark
 
-# ------------------------------------------------------------
-# 【修正】安裝 Windows 11 圖示主題（原腳本只設定、從未安裝）
-# 來源：yeyupiaoling/Win11-icon-theme
-# ------------------------------------------------------------
-git clone --depth 1 https://github.com/yeyupiaoling/Win11-icon-theme.git /tmp/icon-theme
-ICON_SRC=$(find /tmp/icon-theme -maxdepth 2 -name index.theme -printf '%h\n' | head -1)
-if [ -n "$ICON_SRC" ]; then
-  rm -rf /usr/share/icons/Win11
-  cp -r "$ICON_SRC" /usr/share/icons/Win11
-  echo "圖示主題已安裝: $ICON_SRC -> /usr/share/icons/Win11"
-fi
-rm -rf /tmp/icon-theme
 
-# 【修正】xfconf-query 在 xfconfd 未啟動時會報錯，加上 || true 防止 set -e 中斷
-xfconf-query -c xsettings -p /Net/ThemeName    -s "Fluent" --create -t string || true
-xfconf-query -c xsettings -p /Net/IconThemeName -s "Win11"  --create -t string || true
-
-# ------------------------------------------------------------
 # XFCE 面板佈局：底部居中、Win11 工作列風格
 # 【修正】xsettings 改為實際已安裝的 Fluent + Win11（原寫死不存在的 Windows-11）
 # 【修正】移除 xfwm4.xml（Fluent 不含 xfwm4 邊框主題，寫不存在的名稱只會回退預設）
