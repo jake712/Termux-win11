@@ -41,24 +41,34 @@ set -e
 export DEBIAN_FRONTEND=noninteractive
 apt update && apt upgrade -y
 
-# XFCE 核心 + 常用工具
-apt install -y xfce4 xfce4-terminal thunar dbus-x11 mousepad \
-               xfce4-taskmanager ristretto \
-               language-pack-zh-hans fonts-noto-cjk locales \
-               pulseaudio-utils
+# XFCE 核心 + 中文 + 【修正】補上 wget / unzip / sassc / git
+apt install -y xfce4 xfce4-panel xfce4-terminal thunar dbus-x11 \
+  language-pack-zh-hans fonts-noto-cjk locales \
+  wget unzip ca-certificates sassc git \
+  pulseaudio-utils novnc websockify x11vnc || true
+apt install -y xfce4-goodies mousepad xfce4-taskmanager ristretto -y
 
 # 中文環境
-sed -i 's/# zh_CN.UTF-8/zh_CN.UTF-8/' /etc/locale.gen
-locale-gen
+sed -i 's/# zh_CN.UTF-8/zh_CN.UTF-8/' /etc/locale.gen && locale-gen
 
-# Windows 11 主題 + 圖示（B00merang）
-mkdir -p /usr/share/themes /usr/share/icons
-[ -d /usr/share/themes/Windows-11 ] || \
-  git clone --depth 1 https://github.com/B00merang-Project/Windows-11.git /usr/share/themes/Windows-11 || true
-[ -d /usr/share/icons/Windows-11-Icons ] || \
-  git clone --depth 1 https://github.com/B00merang-Project/Windows-11-Icons.git /usr/share/icons/Windows-11-Icons || true
+# ------------------------------------------------------------
+# Fluent (Win11 風格) GTK 主題
+# 【修正】改抓 master 分支 + 鏡像備援（原 tags/2026-12-26 不一定存在）
+# 【修正】明確裝到 /usr/share/themes，名稱確定為 Fluent / Fluent-Dark
+# ------------------------------------------------------------
+cd /tmp
+rm -f fluent.zip
+wget https://github.com/vinceliuice/Fluent-gtk-theme/archive/refs/heads/master.zip -O fluent.zip \
+  || wget https://mirror.ghproxy.com/https://github.com/vinceliuice/Fluent-gtk-theme/archive/refs/heads/master.zip -O fluent.zip
+unzip -o fluent.zip
+cd Fluent-gtk-theme-master
+./install.sh -d /usr/share/themes -c light -c dark
+
 
 # XFCE 面板佈局：底部居中、Win11 工作列風格
+# 【修正】xsettings 改為實際已安裝的 Fluent + Win11（原寫死不存在的 Windows-11）
+# 【修正】移除 xfwm4.xml（Fluent 不含 xfwm4 邊框主題，寫不存在的名稱只會回退預設）
+# ------------------------------------------------------------
 P=/root/.config/xfce4/xfconf/xfce-perchannel-xml
 mkdir -p "$P"
 
@@ -100,18 +110,11 @@ cat > "$P/xsettings.xml" << 'XSET'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
-    <property name="ThemeName" type="string" value="Windows-11"/>
-    <property name="IconThemeName" type="string" value="Windows-11-Icons"/>
+    <property name="ThemeName" type="string" value="Fluent"/>
+    <property name="IconThemeName" type="string" value="Win11"/>
   </property>
 </channel>
 XSET
-
-cat > "$P/xfwm4.xml" << 'WM'
-<?xml version="1.0" encoding="UTF-8"?>
-<channel name="xfwm4" version="1.0">
-  <property name="theme" type="string" value="Windows-11"/>
-</channel>
-WM
 
 echo "容器內安裝完成"
 UBEOF
@@ -174,18 +177,17 @@ case "$1" in
     ;;
 
   appstore)
-    echo "==> 安裝軟體商店（Synaptic + GNOME Software）與瀏覽器..."
+    echo "==> 安裝軟體商店（Synaptic）與瀏覽器..."
     proot-distro login ubuntu --shared-tmp -- bash -c "
       export DEBIAN_FRONTEND=noninteractive
       apt update
       apt install -y synaptic curl
       curl -fsS https://dl.brave.com/install.deb.sh | bash || true
       apt update
-      apt install -y brave-browser firefox-esr gnome-software --no-install-recommends || true
-      apt purge -y snapd gnome-software-plugin-snap 2>/dev/null
+      apt install -y brave-browser firefox-esr --no-install-recommends || true
       apt autoremove -y
       sed -i 's|Exec=/usr/bin/brave-browser-stable|Exec=/usr/bin/brave-browser-stable --no-sandbox --disable-gpu|' /usr/share/applications/brave-browser.desktop 2>/dev/null
-      echo '✔ 商店（Synaptic / Software）與瀏覽器（Brave / Firefox）安裝完成'
+      echo '✔ 商店（Synaptic）與瀏覽器（Brave / Firefox）安裝完成'
     "
     ;;
 
@@ -215,10 +217,9 @@ case "$1" in
       1)
         echo "==> 移除 Win11 主題與面板配置..."
         proot-distro login ubuntu --shared-tmp -- bash -c "
-          rm -rf /usr/share/themes/Windows-11 /usr/share/icons/Windows-11-Icons
+          rm -rf /usr/share/themes/Fluent /usr/share/themes/Fluent-Dark /usr/share/icons/Win11
           rm -f /root/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
           rm -f /root/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
-          rm -f /root/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
         "
         echo -e "${GREEN}✔ 已還原為預設 XFCE 外觀${NC}"
         ;;
@@ -227,7 +228,7 @@ case "$1" in
         proot-distro login ubuntu --shared-tmp -- bash -c "
           apt purge -y xfce4* xfwm4* thunar* mousepad ristretto xfce4-taskmanager 2>/dev/null
           apt autoremove -y
-          rm -rf /usr/share/themes/Windows-11 /usr/share/icons/Windows-11-Icons
+          rm -rf /usr/share/themes/Fluent /usr/share/themes/Fluent-Dark /usr/share/icons/Win11
           rm -rf /root/.config/xfce4
         "
         echo -e "${GREEN}✔ XFCE 已移除，容器保留${NC}"
@@ -297,10 +298,15 @@ echo "║  解除安裝:     pc uninstall               ║"
 echo "╚══════════════════════════════════════════╝"
 echo -e "${NC}"
 echo "提醒：開新分頁或執行 source ~/.bashrc 使 PATH 生效"
-echo "⚠️  重要：還需手動安裝 termux-x11 APK 本體："
-echo "    1. 到 https://github.com/termux/termux-x11/releases"
-echo "    2. 下載 app-arm64-v8a-debug.apk 並安裝到手機"
-echo "    3. 打開 App 一次授予權限"
+echo ""
+echo -e "${YELLOW}⚠️  手動步驟（一定要做）：${NC}"
+echo "  1. 到 https://github.com/termux/termux-x11/releases"
+echo "     下載 app-arm64-v8a-debug.apk 並安裝到手機，打開 App 一次授予權限"
+echo ""
+echo -e "${YELLOW}⚠️  Android 12 以上：${NC}"
+echo "  若桌面常被系統自動關閉，是「phantom process killer」所為，"
+echo "  開發者選項中關閉，或用 adb 執行："
+echo "  adb shell device_config put activity_manager max_phantom_processes 2147483647"
 MAINEOF
 chmod +x ~/setup-complete.sh
 bash ~/setup-complete.sh
